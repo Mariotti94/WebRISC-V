@@ -8,6 +8,22 @@
 
 session_start();
 if(!isset($_SESSION['version'])) { header('Location: ../index.php'); exit; }
+
+// Earlier sessions may still contain full arrays. Expand compact prefixes
+// locally, preserving clock keys and leaving the session untouched.
+function webRiscVHistoryForView($field) {
+  $history = $_SESSION['data'][$_SESSION['index']][$field];
+  if (is_array($history)) {
+    return $history;
+  }
+  $latest = $_SESSION['data'][0][$field];
+  if (!is_int($history) || $history < 0 || $history > count($latest)) {
+    throw new UnexpectedValueException('Invalid history length');
+  }
+  return array_slice($latest, 0, $history, true);
+}
+$pipelineHistory = webRiscVHistoryForView('pipeTable');
+$instructionHistory = webRiscVHistoryForView('execTrail');
 ?>
 <html>
 <head>
@@ -121,7 +137,7 @@ if(!isset($_SESSION['version'])) { header('Location: ../index.php'); exit; }
 </head>
 <body bgcolor="#f0f0f0" style="margin: 5px;">
 <?php
-  $trailLen=count($_SESSION['data'][$_SESSION['index']]['execTrail']);
+  $trailLen=count($instructionHistory);
   if ($trailLen==0) {
     echo "<table style='border-collapse: collapse;'>";
     echo "<tr>";
@@ -140,7 +156,7 @@ if(!isset($_SESSION['version'])) { header('Location: ../index.php'); exit; }
 
   $clock=($_SESSION['data'][$_SESSION['index']]['finito'])?$_SESSION['data'][$_SESSION['index']]['clock']-1:$_SESSION['data'][$_SESSION['index']]['clock'];
 
-  $rmInstrTrail=$_SESSION['data'][$_SESSION['index']]['execTrail'];
+  $rmInstrTrail=$instructionHistory;
   $block=array();
   for ($startPos=0; $startPos<$trailLen; $startPos++) {
     for ($distance=1; $distance<($trailLen-$startPos); $distance++) {
@@ -204,8 +220,8 @@ if(!isset($_SESSION['version'])) { header('Location: ../index.php'); exit; }
   $a=array();
   for ($i=0; $i<$trailLen; $i++) {
     for ($j=1; $j<=$clock; $j++) {
-      if (isset($_SESSION['data'][$_SESSION['index']]['pipeTable'][$j][$i]))
-        $a[$i][$j]=$_SESSION['data'][$_SESSION['index']]['pipeTable'][$j][$i];
+      if (isset($pipelineHistory[$j][$i]))
+        $a[$i][$j]=$pipelineHistory[$j][$i];
     }
   }
 
@@ -214,14 +230,14 @@ if(!isset($_SESSION['version'])) { header('Location: ../index.php'); exit; }
     $range=array(NULL,NULL);
     $i=$rmInstrList[$k][0];
     for ($j=1; $j<=$clock; $j++) {
-      if (array_key_exists($i, $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j]) && $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j][$i]=='F'){
+      if (array_key_exists($i, $pipelineHistory[$j]) && $pipelineHistory[$j][$i]=='F'){
         $range[0]=$j;
         break;
       }
     }
     $i=$rmInstrList[$k][1];
     for ($j=1; $j<=$clock; $j++) {
-      if (array_key_exists($i, $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j]) && $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j][$i]=='F'){
+      if (array_key_exists($i, $pipelineHistory[$j]) && $pipelineHistory[$j][$i]=='F'){
         $range[1]=$j;
         break;
       }
@@ -291,7 +307,7 @@ if(!isset($_SESSION['version'])) { header('Location: ../index.php'); exit; }
   $startj=(($clock-$clockCut)>0?($clock-$clockCut):1);
   $active = true;
   for ($i=0; $i<$trailLen; ++$i) {
-    $a=$_SESSION['data'][$_SESSION['index']]['execTrail'][$i];
+    $a=$instructionHistory[$i];
     if ($a===NULL) continue;
     $istruzione=encInstr($_SESSION['memIstr'][$a]);
     if ($i==0) {
@@ -313,7 +329,7 @@ if(!isset($_SESSION['version'])) { header('Location: ../index.php'); exit; }
     if ($active) {
     $present=false;
     for ($j=$startj; $j<=$clock; ++$j) {
-      if (array_key_exists($i, $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j])){
+      if (array_key_exists($i, $pipelineHistory[$j])){
         $present=true;
       }
     }
@@ -325,11 +341,11 @@ if(!isset($_SESSION['version'])) { header('Location: ../index.php'); exit; }
     echo "<td class='pipeTd' style='min-width:125px;'>".$istruzione."</td>";
     for ($j=$startj; $j<=$clock; ++$j) {
       echo "<td class='pipeTd'>";
-      if (array_key_exists($i, $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j])){
-        if ($j>1 && array_key_exists($i, $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j-1]) && $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j][$i]==$_SESSION['data'][$_SESSION['index']]['pipeTable'][$j-1][$i])
+      if (array_key_exists($i, $pipelineHistory[$j])){
+        if ($j>1 && array_key_exists($i, $pipelineHistory[$j-1]) && $pipelineHistory[$j][$i]==$pipelineHistory[$j-1][$i])
           echo "<div style='padding: 1px 2px;'>-</div>";
         else {
-          echo "<div style='padding: 1px 2px;'>".$_SESSION['data'][$_SESSION['index']]['pipeTable'][$j][$i]."</div>";
+          echo "<div style='padding: 1px 2px;'>".$pipelineHistory[$j][$i]."</div>";
         }
       }
       echo "</td>";
@@ -414,7 +430,7 @@ if(!isset($_SESSION['version'])) { header('Location: ../index.php'); exit; }
   // NORMAL PIPELINE DIAGRAM
   echo "<table id='simplePipeTable' style='border-collapse: collapse; display: none;'>";
   for ($i=0; $i<$trailLen; ++$i) {
-    $a=$_SESSION['data'][$_SESSION['index']]['execTrail'][$i];
+    $a=$instructionHistory[$i];
     if ($a===NULL) continue;
     $istruzione=encInstr($_SESSION['memIstr'][$a]);
     if ($i==0) {
@@ -437,11 +453,11 @@ if(!isset($_SESSION['version'])) { header('Location: ../index.php'); exit; }
     echo "<td class='pipeTd' style='min-width:125px;'>".$istruzione."</td>";
     for ($j=1; $j<=$clock; ++$j) {
       echo "<td class='pipeTd'>";
-      if (array_key_exists($i, $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j])){
-        if ($j>1 && array_key_exists($i, $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j-1]) && $_SESSION['data'][$_SESSION['index']]['pipeTable'][$j][$i]==$_SESSION['data'][$_SESSION['index']]['pipeTable'][$j-1][$i])
+      if (array_key_exists($i, $pipelineHistory[$j])){
+        if ($j>1 && array_key_exists($i, $pipelineHistory[$j-1]) && $pipelineHistory[$j][$i]==$pipelineHistory[$j-1][$i])
           echo "<div style='padding: 1px 2px;'>-</div>";
         else {
-          echo "<div style='padding: 1px 2px;'>".$_SESSION['data'][$_SESSION['index']]['pipeTable'][$j][$i]."</div>";
+          echo "<div style='padding: 1px 2px;'>".$pipelineHistory[$j][$i]."</div>";
         }
       }
       echo "</td>";

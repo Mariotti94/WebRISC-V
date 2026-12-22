@@ -51,6 +51,10 @@ if ($agg=="forward" && $_SESSION['index']!=0) {
 if ($agg=="forward" && !$_SESSION['data'][0]['finito'])
 {
   array_unshift($_SESSION['data'], $_SESSION['data'][0]);
+  // Only state zero needs full append-only histories. Freeze the two
+  // prefix lengths before this cycle appends instructions or stages.
+  $_SESSION['data'][1]['pipeTable'] = count($_SESSION['data'][0]['pipeTable']);
+  $_SESSION['data'][1]['execTrail'] = count($_SESSION['data'][0]['execTrail']);
   $_SESSION['data'][0]['sysCall']=false;
 
   //limit backstep amount

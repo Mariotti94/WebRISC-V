@@ -7,7 +7,7 @@
  */
 
 //VERSION
-$_SESSION['version']="1.8.6";
+$_SESSION['version']="1.8.7";
 
 //BOUNDS
 $_SESSION['maxCycle']=2000;
